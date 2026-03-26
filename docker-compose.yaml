@@ -9,6 +9,7 @@ services:
     ports:
       - "5432:5432"
     restart: always
+    # автоматический перезапуск посде падения базы
 
 # Запуск в фоне docker compose up postgres -d
 # Запуск с логами docker compose up postgres
@@ -27,7 +28,7 @@ services:
   port-forwarder:
     image: alpine/socat:1.8.0.3
     container_name: postgres-port-forwarder
-    command: tcp-listen:5432, fork, reuseaddr tcp-connect:postgres:5432 #команда для чего?
+    command: tcp-listen:5432, fork, reuseaddr tcp-connect:postgres:5432 # мост для трафика с пк в базу данных внутри докера
     ports:
       - "127.0.0.1:5432:5432"
       #доступ только с localhost

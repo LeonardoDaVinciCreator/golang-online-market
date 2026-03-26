@@ -1,12 +1,16 @@
 SHELL := C:/Program Files/Git/bin/bash.exe
+# команды работают через него
 export MSYS_NO_PATHCONV=1
+# запрет на автоматическое изменение путей, например для migrations, чтобы данные точно попали в докер
 
 env-up:
 	docker compose up -d postgres
 
+# откючение бд с сохранением данных
 env-down:
 	docker compose down postgres
 
+# полное удаление базы и данных
 env-cleanup:
 	@read -p "Очистить все volume файлы окружения? Тогда будет потеря данных! [y/n]: " ans; \
 	if [ "$$ans" = "y" ]; then \
@@ -23,6 +27,7 @@ env-port-forward:
 env-port-close:
 	docker compose down port-forwarder
 
+# создание пустых миграций(sql таблиц)
 migrate-create:
 	@if [ -z "$(seq)" ]; then \
 		echo "Отсутствует параметр seq. Пример: make migrate-create seq=init"; \
@@ -34,9 +39,11 @@ migrate-create:
 		-dir /migrations \
 		-seq "$(seq)"
 
+# здесь уже само создание таблиц
 migrate-up:
 	make migrate-action action=up
 
+# откат данных или же просто удаление таблиц
 migrate-down:
 	make migrate-action action=down
 
