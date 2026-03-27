@@ -57,3 +57,7 @@ migrate-action:
 		-database "postgres://postgres:postgres@postgres:5432/market?sslmode=disable" \
 		"$(action)"
 
+
+
+app-run:
+	@go run cmd/app/main.go
