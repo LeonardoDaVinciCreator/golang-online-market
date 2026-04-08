@@ -1,4 +1,5 @@
 SHELL := C:/Program Files/Git/bin/bash.exe
+#cd "D:/1Education/Git Hub/golang-online-market"
 # команды работают через него
 export MSYS_NO_PATHCONV=1
 # запрет на автоматическое изменение путей, например для migrations, чтобы данные точно попали в докер

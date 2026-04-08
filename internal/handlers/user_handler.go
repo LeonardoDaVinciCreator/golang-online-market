@@ -3,22 +3,68 @@ package handlers
 
 import (
 	"encoding/json"
-	"io"
-	"log"
 	"net/http"
 	"strconv"
-	"time"
 
-	"golang-online-market/internal/models"
-	services "golang-online-market/internal/service"
+	"golang-online-market/internal/service"
 )
 
 type UserHandler struct {
-	service services.UserDB
+	service service.UserService
 }
 
-func NewUserHandler(service services.UserDB) *UserHandler {
+func NewUserHandler(service service.UserService) *UserHandler {
 	return &UserHandler{service: service}
+}
+
+func (h *UserHandler) Register(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Login    string `json:"login"`
+		FullName string `json:"full_name"`
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	if req.Login == "" || req.FullName == "" || req.Email == "" || req.Password == "" {
+		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		return
+	}
+
+	user, err := h.service.Register(req.Login, req.FullName, req.Email, req.Password)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(user)
+}
+
+func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Login    string `json:"login"`
+		Password string `json:"password"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	user, err := h.service.Login(req.Login, req.Password)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(user)
 }
 
 func (h *UserHandler) GetAllUsers(w http.ResponseWriter, r *http.Request) {
@@ -49,102 +95,17 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(user)
 }
 
-func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
-	body, _ := io.ReadAll(r.Body)
-	defer r.Body.Close()
-
-	var input struct {
-		Login    string  `json:"login"`
-		FullName string  `json:"full_name"`
-		Email    string  `json:"email"`
-		Image    *string `json:"image"`
-		Password string  `json:"password_hash"`
-		RoleID   *int32  `json:"role_id"`
-	}
-
-	if err := json.Unmarshal(body, &input); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
-		return
-	}
-
-	user := &models.User{
-		Login:     input.Login,
-		FullName:  input.FullName,
-		Email:     input.Email,
-		Image:     input.Image,
-		Password:  input.Password,
-		RoleID:    input.RoleID,
-		CreatedAt: time.Now(),
-	}
-
-	err := h.service.InsertUser(user)
-	if err != nil {
-		log.Printf("InsertUser error: %v", err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(user)
-}
-
-func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
-	if err != nil {
-		http.Error(w, "invalid id", http.StatusBadRequest)
-		return
-	}
-
-	body, _ := io.ReadAll(r.Body)
-	defer r.Body.Close()
-
-	var input struct {
-		Login    string  `json:"login"`
-		FullName string  `json:"full_name"`
-		Email    string  `json:"email"`
-		Image    *string `json:"image"`
-		RoleID   *int32  `json:"role_id"`
-	}
-
-	if err := json.Unmarshal(body, &input); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
-		return
-	}
-
-	user, err := h.service.GetUserByID(int32(id))
-	if err != nil {
-		http.Error(w, "user not found", http.StatusNotFound)
-		return
-	}
-
-	user.Login = input.Login
-	user.FullName = input.FullName
-	user.Email = input.Email
-	user.Image = input.Image
-	user.Image = input.Image
-	user.RoleID = input.RoleID
-
-	err = h.service.UpdateUser(user)
-	if err != nil {
-		http.Error(w, "Database error", http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(user)
-}
-
 func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
+	idStr := r.PathValue("id")
+	id, err := strconv.ParseInt(idStr, 10, 32)
 	if err != nil {
-		http.Error(w, "invalid id", http.StatusBadRequest)
+		http.Error(w, "Invalid ID", http.StatusBadRequest)
 		return
 	}
 
 	err = h.service.DeleteUser(int32(id))
 	if err != nil {
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		http.Error(w, "Failed to delete user", http.StatusInternalServerError)
 		return
 	}
 

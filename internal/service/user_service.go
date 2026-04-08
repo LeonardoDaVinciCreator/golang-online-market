@@ -1,163 +1,97 @@
-// internal/services/user_service.go
-package services
+// internal/service/user_service.go
+package service
 
 import (
-	"database/sql"
+	"errors"
 	"fmt"
 
 	"golang-online-market/internal/models"
+	"golang-online-market/internal/repository"
 )
 
-type UserDB interface {
-	InsertUser(user *models.User) error
+type UserService interface {
+	Register(login, fullName, email, password string) (*models.User, error)
+	Login(login, password string) (*models.User, error)
 	GetUserByID(id int32) (*models.User, error)
 	GetAllUsers() ([]*models.User, error)
 	UpdateUser(user *models.User) error
 	DeleteUser(id int32) error
 }
 
-type userDB struct {
-	db *sql.DB
+type userService struct {
+	repo repository.UserRepository
 }
 
-func NewUserService(db *sql.DB) UserDB {
-	return &userDB{db: db}
+func NewUserService(repo repository.UserRepository) UserService {
+	return &userService{repo: repo}
 }
 
-func (u *userDB) InsertUser(user *models.User) error {
-	// начальное значение для role_id = NULL, если не задано
-	query := `
-		INSERT INTO users (login, full_name, email, image, password_hash, role_id, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-		RETURNING id, created_at
-	`
-	err := u.db.QueryRow(
-		query,
-		user.Login,
-		user.FullName,
-		user.Email,
-		user.Image,
-		user.Password,
-		user.RoleID,
-		user.CreatedAt,
-	).Scan(&user.ID, &user.CreatedAt)
+func (s *userService) Register(login, fullName, email, password string) (*models.User, error) {
+	existingUser, err := s.repo.GetByLogin(login)
+	if err == nil && existingUser != nil {
+		return nil, errors.New("login already exists")
+	}
 
-	return err
-}
-
-func (u *userDB) GetUserByID(id int32) (*models.User, error) {
-	var user models.User
-	var roleID sql.NullInt32
-	var image sql.NullString
-
-	query := `
-		SELECT id, login, full_name, email, image, password_hash, role_id, created_at
-		FROM users
-		WHERE id = $1
-	`
-
-	err := u.db.QueryRow(query, id).Scan(
-		&user.ID,
-		&user.Login,
-		&user.FullName,
-		&user.Email,
-		&image,
-		&user.Password,
-		&roleID,
-		&user.CreatedAt,
-	)
-
+	hashedPassword, err := models.HashPassword(password)
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("user not found")
-		}
-		return nil, err
+		return nil, fmt.Errorf("failed to hash password: %w", err)
 	}
 
-	if image.Valid {
-		user.Image = &image.String
-	} else {
-		user.Image = nil
+	newUser := &models.User{
+		Login:    login,
+		FullName: fullName,
+		Email:    email,
+		Password: hashedPassword,
+		RoleID:   nil,
 	}
 
-	if roleID.Valid {
-		user.RoleID = &roleID.Int32
-	} else {
-		user.RoleID = nil
+	err = s.repo.Create(newUser)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create user: %w", err)
 	}
 
-	return &user, nil
+	newUser.Password = ""
+	return newUser, nil
 }
 
-func (u *userDB) GetAllUsers() ([]*models.User, error) {
-	rows, err := u.db.Query(`
-		SELECT id, login, full_name, email, image, password_hash, role_id, created_at
-		FROM users
-	`)
+func (s *userService) Login(login, password string) (*models.User, error) {
+	user, err := s.repo.GetByLogin(login)
+	if err != nil {
+		return nil, errors.New("invalid login or password")
+	}
+
+	if !models.CheckPasswordHash(password, user.Password) {
+		return nil, errors.New("invalid login or password")
+	}
+
+	user.Password = ""
+	return user, nil
+}
+
+func (s *userService) GetUserByID(id int32) (*models.User, error) {
+	user, err := s.repo.GetByID(id)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	user.Password = ""
+	return user, nil
+}
 
-	var users []*models.User
-	for rows.Next() {
-		var user models.User
-		var image sql.NullString
-		var roleID sql.NullInt32
-
-		err := rows.Scan(
-			&user.ID,
-			&user.Login,
-			&user.FullName,
-			&user.Email,
-			&image,
-			&user.Password,
-			&roleID,
-			&user.CreatedAt,
-		)
-		if err != nil {
-			return nil, err
-		}
-
-		if image.Valid {
-			user.Image = &image.String
-		} else {
-			user.Image = nil
-		}
-
-		if roleID.Valid {
-			user.RoleID = &roleID.Int32
-		} else {
-			user.RoleID = nil
-		}
-
-		users = append(users, &user)
+func (s *userService) GetAllUsers() ([]*models.User, error) {
+	users, err := s.repo.GetAll()
+	if err != nil {
+		return nil, err
 	}
-
+	for _, u := range users {
+		u.Password = ""
+	}
 	return users, nil
 }
 
-func (u *userDB) UpdateUser(user *models.User) error {
-	query := `
-		UPDATE users
-		SET login = $2, full_name = $3, email = $4, image = $5, role_id = $6
-		WHERE id = $1
-	`
-	_, err := u.db.Exec(
-		query,
-		user.ID,
-		user.Login,
-		user.FullName,
-		user.Email,
-		user.Image,
-		user.RoleID,
-	)
-
-	return err
+func (s *userService) UpdateUser(user *models.User) error {
+	return s.repo.Update(user)
 }
 
-func (u *userDB) DeleteUser(id int32) error {
-	query := `DELETE FROM users WHERE id = $1`
-	_, err := u.db.Exec(query, id)
-	return err
+func (s *userService) DeleteUser(id int32) error {
+	return s.repo.Delete(id)
 }

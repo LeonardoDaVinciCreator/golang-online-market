@@ -8,9 +8,8 @@ import (
 	"golang-online-market/internal/config"
 	"golang-online-market/internal/database"
 	"golang-online-market/internal/handlers"
-	services "golang-online-market/internal/service"
-
-	_ "golang-online-market/docs"
+	"golang-online-market/internal/repository"
+	"golang-online-market/internal/service"
 )
 
 func main() {
@@ -23,17 +22,19 @@ func main() {
 	}
 
 	// Создание сервиса и хендлера для юзеров
-	userService := services.NewUserService(db)
+	userRepo := repository.NewUserRepository(db)
+	userService := service.NewUserService(userRepo)
 	userHandler := handlers.NewUserHandler(userService)
 
 	r := http.NewServeMux()
 
+	r.HandleFunc("POST /users/register", userHandler.Register)
+	r.HandleFunc("POST /users/login", userHandler.Login)
+
 	r.HandleFunc("GET /users", userHandler.GetAllUsers)
 	r.HandleFunc("GET /users/{id}", userHandler.GetUser)
-	r.HandleFunc("POST /users", userHandler.CreateUser)
-	r.HandleFunc("PUT /users/{id}", userHandler.UpdateUser)
 	r.HandleFunc("DELETE /users/{id}", userHandler.DeleteUser)
 
-	log.Println("Server starting on :8080")
-	log.Fatal(http.ListenAndServe(":8080", r))
+	log.Println("Server starting on :8081")
+	log.Fatal(http.ListenAndServe(":8081", r))
 }
