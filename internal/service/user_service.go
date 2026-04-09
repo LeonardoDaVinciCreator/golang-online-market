@@ -12,8 +12,8 @@ import (
 type UserService interface {
 	Register(login, fullName, email, password string) (*models.User, error)
 	Login(login, password string) (*models.User, error)
-	GetUserByID(id int32) (*models.User, error)
-	GetAllUsers() ([]*models.User, error)
+	GetUserByID(userID int32, profileID int32) (*models.User, error) // кто залогинен, профиль чей открывают
+	GetAllUsers(profileID int32) ([]*models.User, error)
 	UpdateUser(user *models.User) error
 	DeleteUser(id int32) error
 }
@@ -37,12 +37,17 @@ func (s *userService) Register(login, fullName, email, password string) (*models
 		return nil, fmt.Errorf("failed to hash password: %w", err)
 	}
 
+	roleID, err := s.repo.GetRoleIDByName(models.RoleUser)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get role ID: %w", err)
+	}
+
 	newUser := &models.User{
 		Login:    login,
 		FullName: fullName,
 		Email:    email,
 		Password: hashedPassword,
-		RoleID:   nil,
+		RoleID:   &roleID,
 	}
 
 	err = s.repo.Create(newUser)
@@ -68,20 +73,56 @@ func (s *userService) Login(login, password string) (*models.User, error) {
 	return user, nil
 }
 
-func (s *userService) GetUserByID(id int32) (*models.User, error) {
-	user, err := s.repo.GetByID(id)
+func (s *userService) GetUserByID(userID int32, profileID int32) (*models.User, error) {
+
+	user, err := s.repo.GetByID(userID)
+	if err != nil {
+		return nil, errors.New("user not found")
+	}
+
+	//проверка если админ
+	adminRoleID, err := s.repo.GetRoleIDByName(models.RoleAdmin)
 	if err != nil {
 		return nil, err
 	}
-	user.Password = ""
-	return user, nil
+
+	isAdmin := user.RoleID != nil && *user.RoleID == adminRoleID
+
+	if userID != profileID && !isAdmin {
+		return nil, errors.New("You can only view your own profile")
+	}
+
+	profileUser, err := s.repo.GetByID(profileID)
+	if err != nil {
+		return nil, err
+	}
+
+	profileUser.Password = ""
+	return profileUser, nil
 }
 
-func (s *userService) GetAllUsers() ([]*models.User, error) {
+// команда для админа просмотреть всех пользователей, профиль должен быть админом
+func (s *userService) GetAllUsers(profileID int32) ([]*models.User, error) {
+
+	user, err := s.repo.GetByID(profileID)
+	if err != nil {
+		return nil, errors.New("unauthorized")
+	}
+
+	adminRoleID, err := s.repo.GetRoleIDByName(models.RoleAdmin)
+	if err != nil {
+		return nil, err
+	}
+
+	if user.RoleID == nil || *user.RoleID != adminRoleID {
+		return nil, errors.New("Only admins can list all users")
+	}
+
 	users, err := s.repo.GetAll()
 	if err != nil {
 		return nil, err
 	}
+
 	for _, u := range users {
 		u.Password = ""
 	}

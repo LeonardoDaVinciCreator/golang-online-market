@@ -3,6 +3,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -15,6 +16,33 @@ type UserHandler struct {
 
 func NewUserHandler(service service.UserService) *UserHandler {
 	return &UserHandler{service: service}
+}
+
+func setSessionCookie(w http.ResponseWriter, userID int32) {
+	cookie := &http.Cookie{
+		Name:     "session_id",
+		Value:    strconv.Itoa(int(userID)),
+		Path:     "/",
+		HttpOnly: true,  // JavaScript не может прочитать эту куку (защита от XSS)
+		Secure:   false, // В продакшене должно быть true (требует HTTPS). Для localhost ставим false.
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   3600, // 1 час
+	}
+	http.SetCookie(w, cookie)
+}
+
+func getSessionID(r *http.Request) (int32, error) {
+	cookie, err := r.Cookie("session_id")
+	if err != nil {
+		return 0, errors.New("unauthorized: no session cookie")
+	}
+
+	id, err := strconv.ParseInt(cookie.Value, 10, 32)
+	if err != nil {
+		return 0, errors.New("invalid session format")
+	}
+
+	return int32(id), nil
 }
 
 func (h *UserHandler) Register(w http.ResponseWriter, r *http.Request) {
@@ -41,6 +69,8 @@ func (h *UserHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	setSessionCookie(w, user.ID)
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(user)
@@ -63,14 +93,26 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	setSessionCookie(w, user.ID)
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(user)
 }
 
 func (h *UserHandler) GetAllUsers(w http.ResponseWriter, r *http.Request) {
-	users, err := h.service.GetAllUsers()
+	id, err := getSessionID(r)
 	if err != nil {
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		return
+	}
+
+	users, err := h.service.GetAllUsers(id)
+	if err != nil {
+		if err.Error() == "Only admins can list all users" {
+			http.Error(w, err.Error(), http.StatusForbidden) // 403 - Нет прав
+		} else {
+			http.Error(w, err.Error(), http.StatusInternalServerError) // 500 - ошибка БД
+		}
 		return
 	}
 
@@ -79,13 +121,20 @@ func (h *UserHandler) GetAllUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
+	userID, err := getSessionID(r) //получение из куки
 	if err != nil {
 		http.Error(w, "invalid id", http.StatusBadRequest)
 		return
 	}
 
-	user, err := h.service.GetUserByID(int32(id))
+	//кого ищем
+	profileID, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
+	if err != nil {
+		http.Error(w, "invalid id", http.StatusBadRequest)
+		return
+	}
+
+	user, err := h.service.GetUserByID(userID, int32(profileID))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return

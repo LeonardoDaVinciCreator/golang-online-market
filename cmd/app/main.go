@@ -20,6 +20,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	defer db.Close() // закрытие соединения при выходе
 
 	// Создание сервиса и хендлера для юзеров
 	userRepo := repository.NewUserRepository(db)
@@ -36,5 +37,22 @@ func main() {
 	r.HandleFunc("DELETE /users/{id}", userHandler.DeleteUser)
 
 	log.Println("Server starting on :8081")
-	log.Fatal(http.ListenAndServe(":8081", r))
+	log.Fatal(http.ListenAndServe(":8081", enableCORS(r)))
+}
+
+func enableCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "http://localhost:5173")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS") // доступные методы
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")     // доступные заголовки
+
+		w.Header().Set("Access-Control-Allow-Credentials", "true")
+
+		if r.Method == "OPTIONS" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }

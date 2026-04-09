@@ -6,8 +6,8 @@ services:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=market
-    ports:
-      - "5432:5432"
+    #ports:
+    #  - "5432:5432"
     restart: always
     # автоматический перезапуск посде падения базы
 
@@ -18,6 +18,8 @@ services:
 
 # Полная очистка, включая данные docker compose down postgres -v
 
+  
+
   postgres-migrate:
     image: migrate/migrate:v4.19.1
     volumes:
@@ -25,12 +27,16 @@ services:
 
 # запуск 1 раз для выполнения команды, --rm для удаления этого контейнера после остановки docker compose run --rm postgres-migrate
 
-  port-forwarder:
-    image: alpine/socat:1.8.0.3
-    container_name: postgres-port-forwarder
-    command: tcp-listen:5432, fork, reuseaddr tcp-connect:postgres:5432 # мост для трафика с пк в базу данных внутри докера
+  app:
+    build: .
+    container_name: app
     ports:
-      - "127.0.0.1:5432:5432"
-      #доступ только с localhost
-    
+      - "8081:8081"
+    #volumes:
+    #  - .:/app # ставим проект в пустой контейнер
+    command: go run cmd/app/main.go
+    depends_on:
+      - postgres
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/market?sslmode=disable
   

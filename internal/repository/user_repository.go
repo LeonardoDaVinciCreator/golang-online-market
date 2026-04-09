@@ -16,6 +16,7 @@ type UserRepository interface {
 	GetAll() ([]*models.User, error)
 	Update(user *models.User) error
 	Delete(id int32) error
+	GetRoleIDByName(name string) (int32, error) // admin / user
 }
 
 type userRepo struct {
@@ -147,4 +148,13 @@ func (r *userRepo) Update(user *models.User) error {
 func (r *userRepo) Delete(id int32) error {
 	_, err := r.db.Exec(`DELETE FROM users WHERE id = $1`, id)
 	return err
+}
+
+func (r *userRepo) GetRoleIDByName(name string) (int32, error) {
+	var id int32
+	err := r.db.QueryRow("SELECT id FROM roles WHERE name = $1", name).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("failed to get role ID: %w", err)
+	}
+	return id, nil
 }
