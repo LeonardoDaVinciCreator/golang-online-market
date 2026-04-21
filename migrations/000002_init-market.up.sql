@@ -22,7 +22,7 @@ CREATE TABLE categories (
 CREATE TABLE products (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
-	type VARCHAR(50) NOT NULL CHECK (type IN ('сыпучий', 'желеобразный')),
+	type VARCHAR(50) NOT NULL,
 	image VARCHAR(255) CHECK (image ~ '^/images/products/[a-z0-9_]+\.(jpg|jpeg|png|gif)$'), -- путь к изображению 
     price DECIMAL(10,2) NOT NULL CHECK (price > 0 AND price < 1000000),
     category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,

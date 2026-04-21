@@ -27,6 +27,14 @@ func main() {
 	userService := service.NewUserService(userRepo)
 	userHandler := handlers.NewUserHandler(userService)
 
+	productRepo := repository.NewProductRepository(db)
+	productService := service.NewProductService(productRepo, userRepo)
+	productHandler := handlers.NewProductHandler(productService)
+
+	cartRepo := repository.NewCartRepository(db)
+	cartService := service.NewCartService(cartRepo, userRepo, productRepo)
+	cartHandler := handlers.NewCartHandler(cartService)
+
 	r := http.NewServeMux()
 
 	r.HandleFunc("POST /users/register", userHandler.Register)
@@ -35,6 +43,18 @@ func main() {
 	r.HandleFunc("GET /users", userHandler.GetAllUsers)
 	r.HandleFunc("GET /users/{id}", userHandler.GetUser)
 	r.HandleFunc("DELETE /users/{id}", userHandler.DeleteUser)
+
+	r.HandleFunc("POST /products", productHandler.CreateProduct) // Только админ
+	// Все
+	r.HandleFunc("GET /products", productHandler.GetAllProducts)
+	r.HandleFunc("GET /products/{id}", productHandler.GetProduct)
+	r.HandleFunc("DELETE /products/{id}", productHandler.DeleteProduct)
+
+	r.HandleFunc("GET /cart", cartHandler.GetCart)
+	r.HandleFunc("POST /cart/items", cartHandler.AddToCart)
+	r.HandleFunc("PUT /cart/items/{id}", cartHandler.UpdateCartItem)
+	r.HandleFunc("DELETE /cart/items/{id}", cartHandler.RemoveCartItem)
+	r.HandleFunc("DELETE /cart", cartHandler.ClearCart)
 
 	log.Println("Server starting on :8081")
 	log.Fatal(http.ListenAndServe(":8081", enableCORS(r)))

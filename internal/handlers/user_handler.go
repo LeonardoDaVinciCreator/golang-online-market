@@ -23,8 +23,8 @@ func setSessionCookie(w http.ResponseWriter, userID int32) {
 		Name:     "session_id",
 		Value:    strconv.Itoa(int(userID)),
 		Path:     "/",
-		HttpOnly: true,  // JavaScript не может прочитать эту куку (защита от XSS)
-		Secure:   false, // В продакшене должно быть true (требует HTTPS). Для localhost ставим false.
+		HttpOnly: true, // JavaScript не может прочитать эту куку (защита от XSS)
+		Secure:   false,
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   3600, // 1 час
 	}

@@ -53,16 +53,11 @@ migrate-action:
 		"$(action)"
 
 
-
-app-run:
-	@go run cmd/app/main.go
-
-
-
 app-docker-full:
 	make env-up
 	make migrate-up
 	docker compose up app
+
 app-docker-up:
 	docker compose up app
 
@@ -71,3 +66,6 @@ app-docker-down:
 
 app-docker-clean:
 	docker compose down -v
+
+front-up:
+	docker compose up frontend

@@ -10,6 +10,11 @@ services:
     #  - "5432:5432"
     restart: always
     # автоматический перезапуск посде падения базы
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - app-network
+    # чтобы работали в одной сети
 
 # Запуск в фоне docker compose up postgres -d
 # Запуск с логами docker compose up postgres
@@ -24,6 +29,8 @@ services:
     image: migrate/migrate:v4.19.1
     volumes:
       - ./migrations:/migrations
+    networks:
+      - app-network
 
 # запуск 1 раз для выполнения команды, --rm для удаления этого контейнера после остановки docker compose run --rm postgres-migrate
 
@@ -39,4 +46,32 @@ services:
       - postgres
     environment:
       - DATABASE_URL=postgres://postgres:postgres@postgres:5432/market?sslmode=disable
+    networks:
+      - app-network
+
+  frontend:
+    build: 
+      context: ../front--golang-online-market # путь на уровень выше к соседней папке
+      dockerfile: Dockerfile
+    container_name: frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ../front--golang-online-market:/app
+      - /app/node_modules # исключение node_modules 
+    depends_on:
+      - app
+    environment:
+        - CHOKIDAR_USEPOLLING=true # для работы Hot Reload - горячей перезагрузки
+    networks:
+      - app-network
+
+volumes:
+  pgdata:
+
+networks:
+  app-network:
+    driver: bridge
+
+
   
