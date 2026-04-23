@@ -19,3 +19,16 @@ type OrderItem struct {
 	Quantity     int32   `json:"quantity"`
 	PriceAtOrder float64 `json:"price_at_order"`
 }
+
+type OrderItemDetail struct {
+	ID           int32   `json:"id"`
+	ProductID    int32   `json:"product_id"`
+	ProductName  string  `json:"product_name"`
+	Quantity     int32   `json:"quantity"`
+	PriceAtOrder float64 `json:"price_at_order"`
+}
+
+type OrderWithItems struct {
+	Order
+	Items []OrderItemDetail `json:"items"`
+}

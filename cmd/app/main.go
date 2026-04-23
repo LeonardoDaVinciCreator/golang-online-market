@@ -35,6 +35,11 @@ func main() {
 	cartService := service.NewCartService(cartRepo, userRepo, productRepo)
 	cartHandler := handlers.NewCartHandler(cartService)
 
+	orderRepo := repository.NewOrderRepository(db)
+	transactionRepo := repository.NewTransactionRepository(db)
+	orderService := service.NewOrderService(orderRepo, cartRepo, productRepo, userRepo, transactionRepo)
+	orderHandler := handlers.NewOrderHandler(orderService)
+
 	r := http.NewServeMux()
 
 	r.HandleFunc("POST /users/register", userHandler.Register)
@@ -55,6 +60,10 @@ func main() {
 	r.HandleFunc("PUT /cart/items/{id}", cartHandler.UpdateCartItem)
 	r.HandleFunc("DELETE /cart/items/{id}", cartHandler.RemoveCartItem)
 	r.HandleFunc("DELETE /cart", cartHandler.ClearCart)
+
+	//без удаления
+	r.HandleFunc("POST /orders", orderHandler.CreateOrder)
+	r.HandleFunc("GET /orders", orderHandler.GetUserOrders)
 
 	log.Println("Server starting on :8081")
 	log.Fatal(http.ListenAndServe(":8081", enableCORS(r)))
